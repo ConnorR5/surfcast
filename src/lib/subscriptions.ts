@@ -17,18 +17,19 @@ export interface SubscriptionRow {
 }
 
 /** Upsert a subscription by phone. `secret` is the server-held shared secret
- *  that gates writes (CRON_SECRET) — never exposed to the browser. */
+ *  that gates writes (CRON_SECRET) — never exposed to the browser. `isNew` is
+ *  true when this created a brand-new subscriber (vs. updating an existing one). */
 export async function upsertSubscription(input: {
   secret: string;
   phone: string;
   enabled: boolean;
   minScore: number;
   location: Location;
-}): Promise<{ ok: boolean; reason?: string }> {
+}): Promise<{ ok: boolean; isNew?: boolean; reason?: string }> {
   const sb = getSupabase();
   if (!sb) return { ok: false, reason: "supabase-not-configured" };
 
-  const { error } = await sb.rpc("surfcast_upsert_subscription", {
+  const { data, error } = await sb.rpc("surfcast_upsert_subscription", {
     p_secret: input.secret,
     p_phone: input.phone,
     p_enabled: input.enabled,
@@ -40,7 +41,7 @@ export async function upsertSubscription(input: {
     p_timezone: input.location.timezone,
   });
   if (error) return { ok: false, reason: error.message };
-  return { ok: true };
+  return { ok: true, isNew: data === true };
 }
 
 /** All enabled subscriptions (secret-gated RPC). */

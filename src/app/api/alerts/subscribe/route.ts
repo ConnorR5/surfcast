@@ -63,12 +63,25 @@ export async function POST(request: Request) {
       `Reply STOP to opt out.`;
     const res = await sendText(phone, confirm);
 
+    // Heads-up to the owner when a brand-new subscriber (not the owner) signs up.
+    // OWNER_PHONE overrides; otherwise it goes to ALERT_TO_NUMBER (your cell).
+    const owner = process.env.OWNER_PHONE || process.env.ALERT_TO_NUMBER;
+    let ownerNotified = false;
+    if (persisted.isNew && owner && phone !== owner) {
+      const note =
+        `🤙 New SurfCast subscriber: ${phone} — ${location.name} ` +
+        `(alerts at score ${minScore}+).`;
+      ownerNotified = (await sendText(owner, note)).sent;
+    }
+
     return Response.json({
       ok: true,
       phone,
+      isNew: persisted.isNew ?? false,
       persisted: persisted.ok,
       persistReason: persisted.reason,
       confirmation: res.sent ? "sent" : "skipped",
+      ownerNotified,
       reason: res.reason,
     });
   } catch (err) {
